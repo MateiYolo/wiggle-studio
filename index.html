@@ -61,7 +61,7 @@ kbd{font:500 10.5px/1 Inter,system-ui,sans-serif;color:var(--muted);border:1px s
 .seg button{height:24px;padding:0 9px;border:0;background:transparent;border-radius:6px;color:var(--muted);font-weight:500;font-size:12px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;white-space:nowrap;transition:color .15s,background .15s}
 .seg button:hover{color:var(--text)}
 .seg button.on{background:var(--raised);color:var(--text);box-shadow:0 0 0 1px var(--line),0 1px 2px rgba(0,0,0,.12)}
-.seg.full{display:flex}.seg.full button{flex:1;justify-content:center}
+.seg.full{display:flex}.seg.full button{flex:1;justify-content:center;padding:0 4px}
 
 /* switch */
 .sw{appearance:none;width:28px;height:16px;border-radius:9px;background:var(--press);position:relative;cursor:pointer;flex:none;margin:0;transition:background .2s var(--ease)}
@@ -360,9 +360,9 @@ const $ = id => document.getElementById(id);
 const IMG = /\.(jpe?g|png|webp|avif|bmp)$/i;
 const WORK_MAX = 3600;           // working resolution (long side)
 const LOW = 0.6;                 // match score under which a view is flagged
-const ASPECTS = [['orig','Orig.'],['0.8','4:5'],['1','1:1'],['0.5625','9:16'],['1.25','5:4']];
-const S = {order:'pingpong', ms:110, aspect:'orig', trim:true, snap:true, offset:0, rev:false, outW:1080, dur:6};
-try { Object.assign(S, JSON.parse(localStorage.getItem('wiggle-studio')||'{}')); } catch(e){}
+const ASPECTS = [['free','Max'],['orig','Orig.'],['0.8','4:5'],['1','1:1'],['0.5625','9:16'],['1.25','5:4']];
+const S = {v:2, order:'pingpong', ms:110, aspect:'free', trim:true, snap:true, offset:0, rev:false, outW:1080, dur:6};
+try { const o=JSON.parse(localStorage.getItem('wiggle-studio')||'{}'); if(o.v!==2){delete o.aspect;o.v=2} Object.assign(S,o); } catch(e){}
 const persist = () => { try { localStorage.setItem('wiggle-studio', JSON.stringify(S)); } catch(e){} };
 let files=[], groups=[], cur=0, L=null, loadSeq=0, mode='align', sel=null, playing=true;
 const meta = new Map();
@@ -453,11 +453,13 @@ function grayOf(bmp,s){
   for(let i=0,j=0;i<g.length;i++,j+=4) g[i]=.299*d[j]+.587*d[j+1]+.114*d[j+2];
   return {g,w,h,s};
 }
+// Scan borders only: near-pure black AND uniform. A dark scene (night sky, foliage) has texture, so it is kept.
 function borders({g,w,h,s}){
-  const th=28, rowM=y=>{let t=0;for(let x=0;x<w;x++)t+=g[y*w+x];return t/w}, colM=x=>{let t=0;for(let y=0;y<h;y++)t+=g[y*w+x];return t/h};
+  const flat=(n,at)=>{let t=0,q=0;for(let k=0;k<n;k++){const v=at(k);t+=v;q+=v*v}const m=t/n;return m<5&&Math.sqrt(Math.max(0,q/n-m*m))<4};
+  const row=y=>flat(w,x=>g[y*w+x]), col=x=>flat(h,y=>g[y*w+x]);
   let T=0,B=0,Lf=0,R=0;
-  while(T<h*.3&&rowM(T)<th)T++; while(B<h*.3&&rowM(h-1-B)<th)B++;
-  while(Lf<w*.3&&colM(Lf)<th)Lf++; while(R<w*.3&&colM(w-1-R)<th)R++;
+  while(T<h*.15&&row(T))T++; while(B<h*.15&&row(h-1-B))B++;
+  while(Lf<w*.15&&col(Lf))Lf++; while(R<w*.15&&col(w-1-R))R++;
   const f=v=>v?(v+2)/s:0; return {t:f(T),b:f(B),l:f(Lf),r:f(R)};
 }
 function ncc(A,ax,ay,B,cx,cy,r,sx,sy){
@@ -518,7 +520,7 @@ function geom(Lg,m){
   Lg.bmps.forEach((b,i)=>{const n=S.trim?Lg.insets[i]:{t:0,b:0,l:0,r:0};
     x0=Math.max(x0,d[i].x+n.l);y0=Math.max(y0,d[i].y+n.t);x1=Math.min(x1,d[i].x+b.width-n.r);y1=Math.min(y1,d[i].y+b.height-n.b)});
   if(x1-x0<20||y1-y0<20) return null;
-  const b0=Lg.bmps[0], a=S.aspect==='orig'?b0.width/b0.height:+S.aspect;
+  const b0=Lg.bmps[0], a=S.aspect==='free'?(x1-x0)/(y1-y0):S.aspect==='orig'?b0.width/b0.height:+S.aspect;
   const mw=Math.min(x1-x0,(y1-y0)*a), cw=mw/m.zoom, ch=cw/a;
   let cx=p0.x+m.pan.x, cy=p0.y+m.pan.y;
   cx=Math.min(Math.max(cx,x0+cw/2),x1-cw/2); cy=Math.min(Math.max(cy,y0+ch/2),y1-ch/2);
